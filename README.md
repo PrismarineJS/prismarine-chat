@@ -106,7 +106,7 @@ Returns a prismarine-chat representation of the message recieved from the 'chat'
 #### addExtra (...val: MessageBuilder | string) : this
 #### addWith (...val: MessageBuilder | string) : this
 #### resetFormatting () : void
-sets every one of the formatting options to false and sets text to `reset` type
+sets every one of the formatting options to false and sets the color to `white`
 
 #### toJSON () : object
 `builder.toJSON()` is the same thing as `JSON.stringify(builder)`

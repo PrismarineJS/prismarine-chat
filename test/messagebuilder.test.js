@@ -61,13 +61,34 @@ describe('MessageBuilder', () => {
         const text = new ChatMessage(msg.toJSON()).toString()
         expect(text).toStrictEqual('Hello world')
       })
+
+      it('resetFormatting resets color and styles to values clients understand', () => {
+        const msg = new MessageBuilder()
+          .setBold(true)
+          .setItalic(true)
+          .setUnderlined(true)
+          .setStrikethrough(true)
+          .setObfuscated(true)
+          .setColor('red')
+        msg.resetFormatting()
+        expect(msg.toJSON()).toStrictEqual({
+          strikethrough: false,
+          obfuscated: false,
+          underlined: false,
+          italic: false,
+          color: 'white',
+          bold: false
+        })
+      })
     })
 
     describe('MessageBuilder#fromColorCodeString', () => {
       const tests = [
         ['&0&l[&4&lYou&f&lTube&0&l]', '{"color":"black","text":"","extra":[{"bold":true,"text":"[","extra":[{"color":"dark_red","text":"","extra":[{"bold":true,"text":"You","extra":[{"color":"white","text":"","extra":[{"bold":true,"text":"Tube","extra":[{"color":"black","text":"","extra":[{"bold":true,"text":"]"}]}]}]}]}]}]}]}'],
         ['&0&l[&4You&fTube&0]', '{"color":"black","text":"","extra":[{"bold":true,"text":"[","extra":[{"color":"dark_red","text":"You","extra":[{"color":"white","text":"Tube","extra":[{"color":"black","text":"]"}]}]}]}]}'],
-        ['Hello world!', '{"text":"Hello world!"}']
+        ['Hello world!', '{"text":"Hello world!"}'],
+        ['&cSome &rSample &aText', '{"color":"red","text":"Some ","extra":[{"strikethrough":false,"obfuscated":false,"underlined":false,"italic":false,"color":"white","bold":false,"text":"Sample ","extra":[{"color":"green","text":"Text"}]}]}'],
+        ['&c&lSome &rSample &aText', '{"color":"red","text":"","extra":[{"bold":true,"text":"Some ","extra":[{"strikethrough":false,"obfuscated":false,"underlined":false,"italic":false,"color":"white","bold":false,"text":"Sample ","extra":[{"color":"green","text":"Text"}]}]}]}']
       ]
       let i = 0
       for (const [before, after] of tests) {
@@ -76,6 +97,11 @@ describe('MessageBuilder', () => {
           expect(json).toStrictEqual(after)
         })
       }
+
+      it('renders resets in string messages', () => {
+        const msg = new ChatMessage('§cSome §rSample §aText')
+        expect(msg.toMotd()).toBe('§cSome §fSample §aText')
+      })
     })
   })
 })
