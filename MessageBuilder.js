@@ -181,7 +181,10 @@ function loader (registry) {
       this.setUnderlined(false)
       this.setStrikethrough(false)
       this.setObfuscated(false)
-      this.setColor('reset')
+      // 1.19 clients don't recognize 'reset' as a color and ignore it. Use the
+      // default chat color and explicitly turn the styles off so they override
+      // whatever the parent component set.
+      this.setColor('white')
     }
 
     toJSON () {
