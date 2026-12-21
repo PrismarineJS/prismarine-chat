@@ -74,7 +74,7 @@ function loader (registryOrVersion) {
         this.json = { text: message }
       } else if (typeof message === 'object' && Array.isArray(message)) {
         this.json = { extra: message }
-      } else if (typeof message === 'object') {
+      } else if (typeof message === 'object' && message !== null) {
         // Patch: Remove empty string keys and fix float precision
         this.json = ChatMessage._sanitizeJson(message)
       } else {
@@ -126,7 +126,7 @@ function loader (registryOrVersion) {
         if (typeof json.fallback === 'string') {
           this.fallback = json.fallback
         }
-        if (typeof json.with === 'object') {
+        if (typeof json.with === 'object' && json.with !== null) {
           if (!Array.isArray(json.with)) {
             throw new Error('Expected with property to be an Array in ChatMessage')
           }
@@ -144,7 +144,7 @@ function loader (registryOrVersion) {
       }
       // Parse extra property
       // Extras are appended to the initial text
-      if (typeof json.extra === 'object') {
+      if (typeof json.extra === 'object' && json.extra !== null) {
         if (!Array.isArray(json.extra)) {
           throw new Error('Expected extra property to be an Array in ChatMessage')
         }
@@ -224,13 +224,13 @@ function loader (registryOrVersion) {
           break
       }
       // Make sure color is valid
-      if (this.color && !supportedColors.includes(this.color) && !this.color.match(/#[a-fA-F\d]{6}/)) {
+      if (this.color && !supportedColors.includes(this.color) && !this.color.match(/^#[a-fA-F\d]{6}$/)) {
         this.warn('ChatMessage parsed with unsupported color', this.color)
         this.color = null
       }
 
       // Parse click event
-      if (typeof json.clickEvent === 'object') {
+      if (typeof json.clickEvent === 'object' && json.clickEvent !== null) {
         this.clickEvent = json.clickEvent
         if (typeof this.clickEvent.action !== 'string') {
           throw new Error('ClickEvent action missing in ChatMessage')
@@ -240,7 +240,7 @@ function loader (registryOrVersion) {
       }
 
       // Parse hover event
-      if (typeof json.hoverEvent === 'object') {
+      if (typeof json.hoverEvent === 'object' && json.hoverEvent !== null) {
         this.hoverEvent = json.hoverEvent
         if (typeof this.hoverEvent.action !== 'string') {
           throw new Error('HoverEvent action missing in ChatMessage')
@@ -318,13 +318,16 @@ function loader (registryOrVersion) {
     getText (idx, lang = defaultLang) {
       // If the index is not defined is is invalid, return toString
       if (typeof idx !== 'number') return this.toString(lang)
+      const hasText = this.text !== undefined && this.text !== ''
+      const withLen = this.with ? this.with.length : 0
       // If we are not a translating message, return the text
-      if (this.text && idx === 0) return this.text.replace(/§[0-9a-flnmokr]/g, '')
+      if (hasText && idx === 0) return String(this.text).replace(/§[0-9a-flnmokr]/g, '')
       // Else return the with child if it's in range
-      else if (this.with.length > idx) return this.with[idx].toString(lang)
+      else if (withLen > idx) return this.with[idx].toString(lang)
       // Else return the extra if it's in range
-      if (this.extra && this.extra.length + (this.text ? 1 : this.with.length) > idx) {
-        return this.extra[idx - (this.text ? 1 : this.with.length)].toString(lang)
+      const offset = hasText ? 1 : withLen
+      if (this.extra && this.extra.length + offset > idx) {
+        return this.extra[idx - offset].toString(lang)
       }
       // Not sure how you want to default this
       // Undefined, an error ?
