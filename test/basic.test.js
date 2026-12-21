@@ -241,3 +241,33 @@ describe('Chat parser edge cases', function () {
     expect(msg.toString()).toBe('')
   })
 })
+
+describe('Null fields, hex validation, and getText edge cases', () => {
+  const ChatMessage = require('../index')('1.16.5')
+
+  it('handles null optional fields, strict hex colors, and getText without with', () => {
+    assert.throws(() => new ChatMessage(null), /Expected String or Object/)
+
+    const msg = new ChatMessage({
+      text: 'Hello',
+      clickEvent: null,
+      hoverEvent: null,
+      with: null,
+      extra: null
+    })
+    assert.strictEqual(msg.toString(), 'Hello')
+    assert.strictEqual(msg.clickEvent, undefined)
+    assert.strictEqual(msg.hoverEvent, undefined)
+
+    const badHex = new ChatMessage({ text: 'Bad', color: 'not#123456hex' })
+    assert.strictEqual(badHex.color, null)
+    const longHex = new ChatMessage({ text: 'Long', color: '#12345678' })
+    assert.strictEqual(longHex.color, null)
+    const goodHex = new ChatMessage({ text: 'Good', color: '#12aBcF' })
+    assert.strictEqual(goodHex.color, '#12aBcF')
+
+    const arrMsg = new ChatMessage(['first', 'second'])
+    assert.strictEqual(arrMsg.getText(0), 'first')
+    assert.strictEqual(arrMsg.getText(1), 'second')
+  })
+})
