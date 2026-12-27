@@ -555,14 +555,33 @@ module.exports = loader
 // processNbtMessage normalizes the JS object obtained from nbt derealization to the old JSON schema
 function uuidFromIntArray (arr) {
   const buf = Buffer.alloc(16)
-  arr.forEach((num, index) => { buf.writeInt32BE(num, index * 4) })
+  arr.forEach((num, index) => {
+    // prismarine-nbt's simplify() returns BigInt for long/longArray values,
+    // which 1.21+ NBT chat messages use for component ids and other fields.
+    // Buffer.writeInt32BE throws on BigInt, so normalize to Number first.
+    if (typeof num === 'bigint') num = Number(num)
+    if (!Number.isInteger(num) || num < -2147483648 || num > 2147483647) {
+      throw new Error('Invalid UUID array element: ' + String(num))
+    }
+    buf.writeInt32BE(num, index * 4)
+  })
   return buf.toString('hex')
 }
 function processNbtMessage (msg) {
   if (!msg || msg.type === 'end') return null
   const simplified = nbt.simplify(msg)
   const json = JSON.stringify(simplified, (key, val) => {
-    if (key === 'id' && Array.isArray(val)) return uuidFromIntArray(val)
+    if (key === 'id' && Array.isArray(val)) {
+      try {
+        return uuidFromIntArray(val)
+      } catch {
+        // Malformed id array: drop the field instead of crashing the caller
+        return null
+      }
+    }
+    // Any other BigInt (e.g. long values elsewhere in the NBT) would make
+    // JSON.stringify throw "Do not know how to serialize a BigInt"
+    if (typeof val === 'bigint') return Number(val)
     return val
   })
   return json

@@ -185,6 +185,74 @@ describe('NBT chat messages on 1.21', function () {
     expect(msg.toString()).toBe('Player score: <score:player1:deaths>')
   })
 
+  it('should parse NBT message with BigInt id (longArray) without crashing', function () {
+    // prismarine-nbt's simplify() returns BigInt for long/longArray values,
+    // which 1.21+ NBT chat messages use for component ids. Buffer.writeInt32BE
+    // throws on BigInt, so these previously crashed uuidFromIntArray.
+    const nbtMessage = {
+      type: 'compound',
+      name: '',
+      value: {
+        text: { type: 'string', value: 'hello' },
+        id: {
+          type: 'longArray',
+          value: [1865612848n, 1293497642n, -1342104417n, 1263725874n]
+        }
+      }
+    }
+    const msg = ChatMessage.fromNotch(nbtMessage)
+    expect(msg.toString()).toBe('hello')
+  })
+
+  it('should convert BigInt id longArray to a UUID hex string', function () {
+    const nbtMessage = {
+      type: 'compound',
+      name: '',
+      value: {
+        text: { type: 'string', value: 'hello' },
+        id: {
+          type: 'longArray',
+          value: [1865612848n, 1293497642n, -1342104417n, 1263725874n]
+        }
+      }
+    }
+    const json = JSON.parse(require('prismarine-chat').processNbtMessage(nbtMessage))
+    expect(json.id).toBe('6f32fe304d19352ab0011c9f4b52ed32')
+  })
+
+  it('should drop out-of-range BigInt id instead of crashing', function () {
+    const nbtMessage = {
+      type: 'compound',
+      name: '',
+      value: {
+        text: { type: 'string', value: 'bye' },
+        id: {
+          type: 'longArray',
+          value: [3000000000n, 1n, 2n, 3n]
+        }
+      }
+    }
+    const json = JSON.parse(require('prismarine-chat').processNbtMessage(nbtMessage))
+    expect(json.id).toBe(null)
+    const msg = ChatMessage.fromNotch(nbtMessage)
+    expect(msg.toString()).toBe('bye')
+  })
+
+  it('should convert non-id BigInts to numbers instead of throwing', function () {
+    // JSON.stringify throws "Do not know how to serialize a BigInt" for
+    // any BigInt in the message, not just id arrays.
+    const nbtMessage = {
+      type: 'compound',
+      name: '',
+      value: {
+        text: { type: 'string', value: 'num' },
+        count: { type: 'long', value: 42n }
+      }
+    }
+    const msg = ChatMessage.fromNotch(nbtMessage)
+    expect(msg.toString()).toBe('num')
+  })
+
   it('should handle score with missing properties gracefully', function () {
     // Test score with missing name
     const msg1 = new ChatMessage({
