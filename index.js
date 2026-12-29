@@ -555,14 +555,43 @@ module.exports = loader
 // processNbtMessage normalizes the JS object obtained from nbt derealization to the old JSON schema
 function uuidFromIntArray (arr) {
   const buf = Buffer.alloc(16)
-  arr.forEach((num, index) => { buf.writeInt32BE(num, index * 4) })
+  arr.forEach((num, index) => {
+    // prismarine-nbt's simplify() returns long/longArray elements either as
+    // plain bigints or as protodef SignedBigInt/UnsignedBigInt wrapper objects
+    // (Array subclasses whose valueOf() returns a BigInt), and
+    // Buffer.writeInt32BE cannot convert either, so unwrap and normalize to
+    // Number first.
+    if (num !== null && typeof num === 'object' && typeof num.valueOf === 'function') num = num.valueOf()
+    if (typeof num === 'bigint') num = Number(num)
+    if (!Number.isInteger(num) || num < -2147483648 || num > 2147483647) {
+      throw new Error('Invalid UUID array element: ' + String(num))
+    }
+    buf.writeInt32BE(num, index * 4)
+  })
   return buf.toString('hex')
 }
 function processNbtMessage (msg) {
   if (!msg || msg.type === 'end') return null
   const simplified = nbt.simplify(msg)
   const json = JSON.stringify(simplified, (key, val) => {
-    if (key === 'id' && Array.isArray(val)) return uuidFromIntArray(val)
+    if (key === 'id' && Array.isArray(val)) {
+      try {
+        return uuidFromIntArray(val)
+      } catch {
+        // Malformed id array: drop the field instead of crashing the caller
+        return null
+      }
+    }
+    // Any other BigInt (e.g. long values elsewhere in the NBT) would make
+    // JSON.stringify throw "Do not know how to serialize a BigInt".
+    // simplify() may also hand back protodef SignedBigInt/UnsignedBigInt
+    // wrapper objects (Array subclasses), which would otherwise serialize as
+    // [high, low] pairs, so unwrap those too.
+    if (typeof val === 'bigint') return Number(val)
+    if (val !== null && typeof val === 'object' && typeof val.valueOf === 'function') {
+      const prim = val.valueOf()
+      if (typeof prim === 'bigint') return Number(prim)
+    }
     return val
   })
   return json
