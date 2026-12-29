@@ -481,8 +481,8 @@ function loader (registryOrVersion) {
         str += '<span>'
       }
 
-      if (this.text) {
-        str += escapeHtml(this.text)
+      if (typeof this.text === 'string' || typeof this.text === 'number') {
+        str += escapeHtml(String(this.text))
       } else if (this.translate) {
         const params = []
         if (this.with) {
